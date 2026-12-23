@@ -20,31 +20,16 @@ jobs:
           path: tools/acextract
           submodules: recursive
 
-      - name: Patch CoreUI.h for Xcode 26
+      - name: Patch sources for Xcode 26
         run: |
           perl -0pi -e 's/(\@import Foundation;)/$1\n\@import CoreGraphics;/' tools/acextract/acextract/CoreUI.h
+          perl -0pi -e 's/(import Foundation\n)/$1import ImageIO\n/' tools/acextract/acextract/Operation.swift
           grep -n '@import' tools/acextract/acextract/CoreUI.h
+          grep -n '^import' tools/acextract/acextract/Operation.swift
 
       - name: Build acextract
         run: |
           cd tools/acextract
           xcodebuild -project acextract.xcodeproj -scheme acextract -configuration Release \
             -destination 'platform=macOS' CONFIGURATION_BUILD_DIR="$PWD/bin" \
-            CODE_SIGNING_ALLOWED=NO build
-          ls -l bin/acextract
-
-      - name: Extract all Assets.car files
-        run: |
-          mkdir -p out
-          for car in assets/*.car; do
-            name=$(basename "$car" .car)
-            echo "== $name"
-            tools/acextract/bin/acextract -i "$car" -o "out/$name" -v || echo "FAILED: $name"
-          done
-          find out -type f | wc -l
-
-      - name: Upload results
-        uses: actions/upload-artifact@v4
-        with:
-          name: extracted-assets
-          path: out/
+            CODE_SIGN
